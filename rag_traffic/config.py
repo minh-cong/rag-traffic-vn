@@ -27,10 +27,15 @@ class Settings:
     index_dir: Path
     static_dir: Path
     embedding_model: str
-    openrouter_api_key: str | None
-    openrouter_model: str | None
+    openai_api_key: str | None
+    openai_model: str | None
     top_k: int
     min_score: float
+    langsmith_tracing: bool = False
+    langsmith_api_key: str | None = None
+    langsmith_project: str = "rag-traffic-vn"
+    langsmith_endpoint: str = "https://api.smith.langchain.com"
+    langsmith_workspace_id: str | None = None
 
     @property
     def chunks_file(self) -> Path:
@@ -53,8 +58,13 @@ class Settings:
             embedding_model=os.getenv(
                 "RAG_EMBEDDING_MODEL", "intfloat/multilingual-e5-small"
             ),
-            openrouter_api_key=os.getenv("OPENROUTER_API_KEY") or None,
-            openrouter_model=os.getenv("OPENROUTER_MODEL") or None,
+            openai_api_key=os.getenv("OPENAI_API_KEY", "").strip() or None,
+            openai_model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini").strip() or "gpt-5.4-mini",
             top_k=max(1, int(os.getenv("RAG_TOP_K", "6"))),
             min_score=float(os.getenv("RAG_MIN_SCORE", "0.55")),
+            langsmith_tracing=os.getenv("LANGSMITH_TRACING", "false").strip().lower() == "true",
+            langsmith_api_key=os.getenv("LANGSMITH_API_KEY", "").strip() or None,
+            langsmith_project=os.getenv("LANGSMITH_PROJECT", "rag-traffic-vn").strip() or "rag-traffic-vn",
+            langsmith_endpoint=os.getenv("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com").strip(),
+            langsmith_workspace_id=os.getenv("LANGSMITH_WORKSPACE_ID", "").strip() or None,
         )

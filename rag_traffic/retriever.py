@@ -1,12 +1,21 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from .indexing import load_chunks, sha256_file
+
+
+def retrieval_query(query: str) -> str:
+    """Expand an explicit IDP name; never infer IDP from a foreign license."""
+    return re.sub(
+        r"\b(?:bằng lái(?: xe)?|giấy phép lái xe|gplx)\s+quốc tế\b(?:\s+IDP\b)?",
+        "giấy phép lái xe quốc tế IDP", query, flags=re.IGNORECASE,
+    )
 
 
 @dataclass(frozen=True)
@@ -60,12 +69,12 @@ class VectorRetriever:
         if probe is not None and int(probe) != expected_dimension:
             raise ValueError("Model embedding không khớp index")
 
-    def search(self, query: str, k: int = 6, min_score: float = 0.55) -> list[SearchResult]:
+    def search(self, query: str, k: int = 6, min_score: float = 0.55, *, expand_alias: bool = True) -> list[SearchResult]:
         query = query.strip()
         if not query:
             return []
         vector = self.model.encode(
-            [f"{self.manifest['query_prefix']}{query}"],
+            [f"{self.manifest['query_prefix']}{retrieval_query(query) if expand_alias else query}"],
             convert_to_numpy=True,
             normalize_embeddings=True,
         ).astype(np.float32, copy=False)
@@ -75,18 +84,20 @@ class VectorRetriever:
         limit = min(requested * 4, len(self.chunks))
         scores, indices = self.index.search(vector, limit)
         results: list[SearchResult] = []
-        seen_sections: set[tuple[str, str]] = set()
+        seen_content: set[tuple[str, str]] = set()
         for raw_score, position in zip(scores[0], indices[0], strict=True):
             if position < 0 or float(raw_score) < min_score:
                 continue
             chunk = self.chunks[int(position)]
-            section_key = (
+            # Same article can contain complementary chunks. Only collapse
+            # identical text (ignoring whitespace) within the same document.
+            content_key = (
                 chunk["document_id"].strip().casefold(),
-                (chunk["article"].strip().casefold() or chunk["content_sha256"]),
+                " ".join(chunk["content"].split()),
             )
-            if section_key in seen_sections:
+            if content_key in seen_content:
                 continue
-            seen_sections.add(section_key)
+            seen_content.add(content_key)
             results.append(
                 SearchResult(
                     rank=len(results) + 1,

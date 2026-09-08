@@ -56,11 +56,10 @@ def generate_answer(
     )
     try:
         response = httpx.post(
-            "https://openrouter.ai/api/v1/chat/completions",
+            "https://api.openai.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key}"},
             json={
                 "model": model,
-                "temperature": 0,
                 "messages": [
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": user_prompt},
@@ -69,7 +68,10 @@ def generate_answer(
             timeout=90,
         )
         response.raise_for_status()
-        answer = response.json()["choices"][0]["message"]["content"].strip()
+        content = response.json()["choices"][0]["message"]["content"]
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("OpenAI không trả về nội dung văn bản")
+        answer = content.strip()
         return answer, "rag"
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
         fallback = evidence_only_answer(results)

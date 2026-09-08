@@ -45,6 +45,12 @@
       <h2>Trả lời</h2>
       <div id="answer"></div>
       <p id="disclaimer" class="notice"></p>
+      <div id="helpful" class="hidden">
+        <p>Did this answer help resolve your question?</p>
+        <button type="button" data-helpful="true">Yes</button>
+        <button type="button" data-helpful="false">No</button>
+        <span id="feedback-status" role="status"></span>
+      </div>
     </article>
     <article id="sources-card" class="hidden">
       <h2>Nguồn truy xuất</h2>
@@ -61,8 +67,24 @@
     const answerBox = document.querySelector('#answer');
     const disclaimerBox = document.querySelector('#disclaimer');
     const sourcesBox = document.querySelector('#sources');
+    let responseId = null;
     let sessionId = localStorage.getItem('rag-traffic-session') || crypto.randomUUID();
     localStorage.setItem('rag-traffic-session', sessionId);
+
+    document.querySelectorAll('[data-helpful]').forEach(button => button.addEventListener('click', async () => {
+      const id = responseId;
+      if (!id) return;
+      const buttons = document.querySelectorAll('[data-helpful]');
+      buttons.forEach(b => b.disabled = true);
+      try {
+        const response = await fetch('/feedback', {method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({response_id:id, helpful:button.dataset.helpful === 'true'})});
+        if (!response.ok) throw new Error('Could not save feedback');
+        if (responseId === id) document.querySelector('#feedback-status').textContent = 'Feedback saved';
+      } catch (error) {
+        if (responseId === id) document.querySelector('#feedback-status').textContent = error.message;
+      } finally { buttons.forEach(b => b.disabled = false); }
+    }));
 
     function setBusy(busy) {
       searchButton.disabled = busy;
@@ -109,6 +131,9 @@
         if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
         sessionId = data.session_id;
         localStorage.setItem('rag-traffic-session', sessionId);
+        responseId = data.response_id;
+        document.querySelector('#helpful').classList.toggle('hidden', !responseId);
+        document.querySelector('#feedback-status').textContent = '';
         answerBox.textContent = data.answer;
         disclaimerBox.textContent = data.disclaimer;
         answerCard.classList.remove('hidden');

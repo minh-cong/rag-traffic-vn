@@ -97,14 +97,14 @@ Mở `http://127.0.0.1:8000`. Kiểm tra trạng thái tại `GET /health` và O
 
 ### Bật phần sinh câu trả lời
 
-Sao chép `.env.example` thành `.env`, sau đó điền cả hai biến:
+Tạo `.env` từ `.env.example` nếu chưa có, rồi điền OpenAI API key:
 
 ```dotenv
-OPENROUTER_API_KEY=...
-OPENROUTER_MODEL=...
+OPENAI_API_KEY=...
+OPENAI_MODEL=gpt-5.4-mini
 ```
 
-Không có hai biến này, endpoint `/search` vẫn hoạt động nhưng chỉ trả các đoạn bằng chứng. Tên model không được hard-code vì model trên gateway có thể thay đổi theo thời gian.
+Ứng dụng gọi trực tiếp OpenAI Chat Completions API. Model mặc định là `gpt-5.4-mini`, có thể đổi qua `OPENAI_MODEL`. Khi chưa có `OPENAI_API_KEY`, endpoint `/search` vẫn hoạt động nhưng chỉ trả các đoạn bằng chứng. Khởi động lại server sau khi sửa `.env`.
 
 ## Kiểm thử
 
@@ -119,3 +119,28 @@ Unit tests không cần gọi LLM. Trước khi dùng thực tế cần bổ sun
 - Không commit `data/`, ZIP hoặc `.env` lên repository công khai.
 - Archive `src-*.zip` được phục hồi có chứa một OpenRouter key lịch sử. Key đó phải được thu hồi và không được giải nén source code vào repository.
 - Kho hiện có cả dự thảo và nhiều bản PDF/DOCX của cùng văn bản. Chưa được phép suy luận hiệu lực chỉ từ ngày hoặc tên file.
+
+## Review traces in Shiny
+
+```bash
+make review-install
+make review
+```
+
+Open `http://127.0.0.1:8001`. The English interface loads the configured LangSmith project, shows conversation history and retrieved sources, and writes `answer_pass` / `review_reason` to the original trace. Corrected answers are optional. Use **Save & next** for the normal review flow. Reviewing does not call GPT.
+
+Local eval batches and existing SQLite labels are still available from **Data source**. See [review/README.md](review/README.md) for refresh, filtering, export and save behavior.
+
+## Kiểm tra sau mỗi thay đổi
+
+Chạy `make check` để chạy test và lưu kết quả gắn với hash code/tests trong `evals/runs/<UTC>-tests/`. Khi sửa retrieval, chạy thêm `make eval-retrieval` để đo bộ 10 câu với embedding đã cache. Hai lệnh không gọi GPT. Xem [nhịp thực hành và cách đọc báo cáo](evals/regular-checks.md).
+
+## LangSmith tracing cho UI/API
+
+Điền `LANGSMITH_API_KEY` trong `.env`, bật `LANGSMITH_TRACING=true`, rồi khởi động lại `make serve`. Mỗi lượt `/search` ghi trace `rag-traffic-chat` với hai bước retrieval/generation trong project `rag-traffic-vn`. Câu hỏi, lịch sử, nguồn và câu trả lời được gửi tới project này. Không cần LangChain.
+
+Xem [cách cấu hình và đọc trace](evals/langsmith-tracing.md). `/health` báo trạng thái cấu hình; chỉ khi thấy trace trên LangSmith mới xác nhận upload thành công. Shiny hiện đọc trực tiếp trace LangSmith và lưu feedback về đúng trace; vẫn hỗ trợ run cục bộ.
+
+## Judge pilot and blind review
+
+`make judge` explicitly runs a paid, bounded judge pilot on 10 existing traces without regenerating answers. Completed batches appear in Shiny as **Blind review** sources. Judge results and first human labels stay separate from LangSmith review feedback. See [evals/judge-guide.md](evals/judge-guide.md); the current pilot is not yet calibrated against independent human labels.

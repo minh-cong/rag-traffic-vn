@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+from time import perf_counter
 from collections import OrderedDict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -12,14 +14,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from rag_traffic.ab import ExperimentStore, ArmRetriever, variant
 from rag_traffic.config import Settings
-from rag_traffic.generation import generate_answer
-from rag_traffic.retriever import VectorRetriever
+from rag_traffic.retriever import VectorRetriever, retrieval_query
+from rag_traffic.tracing import ChatTracing
 
 
 class QueryRequest(BaseModel):
     query: str = Field(min_length=2, max_length=2000)
     session_id: str | None = Field(default=None, max_length=128)
+
+
+class FeedbackRequest(BaseModel):
+    response_id: str = Field(min_length=32, max_length=32)
+    helpful: bool
 
 
 class ClearHistoryRequest(BaseModel):
@@ -57,9 +65,12 @@ class SessionStore:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     sessions = SessionStore()
+    ab_enabled = os.getenv("RAG_AB_ENABLED", "false").lower() == "true"
+    ab_store = ExperimentStore(settings.index_dir.parent / "ab" / "events.sqlite3") if ab_enabled else None
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        application.state.tracing = ChatTracing(settings)
         application.state.retriever = None
         application.state.retriever_error = None
         required = (settings.chunks_file, settings.faiss_file, settings.manifest_file)
@@ -76,7 +87,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else:
             missing = ", ".join(str(path) for path in required if not path.is_file())
             application.state.retriever_error = f"Thiếu index: {missing}"
-        yield
+        try:
+            yield
+        finally:
+            await run_in_threadpool(application.state.tracing.close)
 
     application = FastAPI(title="RAG Traffic VN", version="0.2.0", lifespan=lifespan)
     application.add_middleware(
@@ -101,7 +115,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "status": "ready" if retriever else "not_ready",
             "retriever_ready": retriever is not None,
             "detail": request.app.state.retriever_error,
-            "generation_enabled": bool(settings.openrouter_api_key and settings.openrouter_model),
+            "generation_enabled": bool(settings.openai_api_key and settings.openai_model),
+            "tracing_status": request.app.state.tracing.status,
         }
 
     @application.post("/search")
@@ -114,25 +129,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         query = payload.query.strip()
         session_id = payload.session_id or uuid4().hex
-        results = await run_in_threadpool(
-            retriever.search, query, settings.top_k, settings.min_score
-        )
-        answer, mode = await run_in_threadpool(
-            generate_answer,
+        arm = variant(session_id) if ab_enabled and retrieval_query(query) != query else None
+        selected = ArmRetriever(retriever, arm) if arm else retriever
+        start = perf_counter()
+        answer, mode, sources, trace_id = await run_in_threadpool(
+            request.app.state.tracing.run,
+            selected,
             query,
-            results,
-            settings.openrouter_api_key,
-            settings.openrouter_model,
             sessions.history(session_id),
+            session_id,
         )
+        response_id = await run_in_threadpool(ab_store.record, session_id, arm, trace_id, perf_counter()-start, mode) if arm else None
         sessions.add(session_id, query, answer)
         return {
             "session_id": session_id,
+            "response_id": response_id,
             "mode": mode,
             "answer": answer,
-            "results": [result.to_dict() for result in results],
+            "results": sources,
+            "trace_id": trace_id,
             "disclaimer": "Thông tin dùng để tra cứu; cần đối chiếu văn bản gốc và tình trạng hiệu lực.",
         }
+
+    @application.post("/feedback")
+    async def feedback(payload: FeedbackRequest):
+        if ab_store is None or not await run_in_threadpool(ab_store.feedback, payload.response_id, payload.helpful):
+            raise HTTPException(status_code=404, detail="Response not found")
+        return {"saved": True}
 
     @application.post("/clear_history")
     async def clear_history(payload: ClearHistoryRequest) -> dict[str, object]:

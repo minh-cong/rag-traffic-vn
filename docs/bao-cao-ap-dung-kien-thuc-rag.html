@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Báo cáo giảng giải và lộ trình áp dụng kiến thức trong thư mục learn vào RAG Traffic VN.">
+  <title>Từ baseline đến RAG đáng tin cậy — RAG Traffic VN</title>
+  <style>
+    :root {
+      --navy: #102a43;
+      --ink: #243b53;
+      --muted: #627d98;
+      --paper: #fffdf8;
+      --canvas: #f3efe5;
+      --line: #d9d2c3;
+      --green: #16796f;
+      --green-soft: #e1f3ed;
+      --amber: #b15f14;
+      --amber-soft: #fff0d5;
+      --red: #ad3b3b;
+      --red-soft: #fde8e7;
+      --blue-soft: #e8f1fa;
+      --shadow: 0 16px 45px rgba(34, 48, 58, .10);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 0%, rgba(22,121,111,.10), transparent 26rem),
+        var(--canvas);
+      font: 16px/1.68 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    a { color: #116b66; text-underline-offset: 3px; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    code { background: #ece8df; border-radius: 5px; padding: .12rem .32rem; font-size: .9em; }
+    pre {
+      margin: 0;
+      padding: 18px;
+      overflow: auto;
+      color: #e5edf4;
+      background: #152737;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    pre code { padding: 0; color: inherit; background: none; }
+    h1, h2, h3, h4 { color: var(--navy); line-height: 1.18; letter-spacing: -.025em; }
+    h2 { margin-top: 0; font-size: clamp(1.65rem, 3vw, 2.25rem); }
+    h3 { margin: 2rem 0 .65rem; font-size: 1.25rem; }
+    p { margin: .65rem 0 1rem; }
+    .hero {
+      color: white;
+      background: linear-gradient(132deg, #102a43 0%, #174c59 60%, #16796f 130%);
+      padding: 74px max(24px, calc((100vw - 1180px) / 2));
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::after {
+      content: "RAG";
+      position: absolute;
+      right: -25px;
+      bottom: -80px;
+      color: rgba(255,255,255,.045);
+      font-weight: 900;
+      font-size: 250px;
+      letter-spacing: -.08em;
+    }
+    .eyebrow { color: #8fe0cf; font-size: .78rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    .hero h1 { max-width: 900px; margin: 12px 0 16px; color: white; font-size: clamp(2.2rem, 6vw, 4.8rem); }
+    .hero .lead { max-width: 800px; margin: 0; color: #d8e7e9; font-size: clamp(1.05rem, 2vw, 1.3rem); }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+    .hero-meta span { padding: 7px 11px; border: 1px solid rgba(255,255,255,.18); border-radius: 99px; color: #d8e7e9; font-size: .85rem; }
+    .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; width: min(1180px, calc(100% - 32px)); margin: 34px auto 80px; }
+    nav {
+      align-self: start;
+      position: sticky;
+      top: 18px;
+      padding: 18px;
+      background: rgba(255,253,248,.88);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 22px rgba(34,48,58,.06);
+    }
+    nav strong { display: block; margin-bottom: 8px; color: var(--navy); }
+    nav a { display: block; padding: 6px 8px; color: var(--muted); border-radius: 7px; text-decoration: none; font-size: .9rem; }
+    nav a:hover { color: var(--navy); background: var(--green-soft); }
+    main { min-width: 0; }
+    .chapter { margin-bottom: 28px; padding: clamp(24px, 4vw, 46px); background: var(--paper); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); scroll-margin-top: 20px; }
+    .chapter-no { display: block; margin-bottom: 8px; color: var(--green); font-size: .78rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+    .summary { color: #3e566b; font-size: 1.08rem; }
+    .callout { margin: 22px 0; padding: 16px 18px; border-left: 4px solid var(--green); border-radius: 8px; background: var(--green-soft); }
+    .callout.warn { border-color: var(--amber); background: var(--amber-soft); }
+    .callout.danger { border-color: var(--red); background: var(--red-soft); }
+    .callout strong { color: var(--navy); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+    .card h3, .card h4 { margin-top: 0; }
+    .metric { font-size: 2rem; line-height: 1; font-weight: 850; color: var(--green); }
+    .metric-label { margin-top: 8px; color: var(--muted); font-size: .86rem; }
+    .tag { display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+    .done { color: #0d665e; background: var(--green-soft); }
+    .partial { color: #8b4d12; background: var(--amber-soft); }
+    .missing { color: #913434; background: var(--red-soft); }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0 22px; font-size: .91rem; }
+    th { color: var(--navy); background: #edf2f5; text-align: left; }
+    th, td { padding: 11px 12px; border: 1px solid #d8e0e5; vertical-align: top; }
+    tbody tr:nth-child(even) { background: #fbfaf6; }
+    .table-wrap { overflow-x: auto; }
+    ul, ol { padding-left: 1.25rem; }
+    li + li { margin-top: .35rem; }
+    .pipeline { display: grid; grid-template-columns: repeat(5, 1fr); align-items: stretch; gap: 9px; margin: 22px 0; }
+    .pipeline div { position: relative; padding: 15px 10px; color: var(--navy); border: 1px solid #b9d9d2; border-radius: 11px; background: var(--green-soft); text-align: center; font-size: .86rem; font-weight: 700; }
+    .pipeline div:not(:last-child)::after { content: "→"; position: absolute; z-index: 2; top: 50%; right: -10px; transform: translate(50%,-50%); color: var(--green); font-size: 1.2rem; }
+    .ladder { display: grid; gap: 10px; }
+    .level { display: grid; grid-template-columns: 84px 1fr 118px; gap: 14px; align-items: center; padding: 13px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+    .level strong { color: var(--navy); }
+    .level .state { justify-self: end; }
+    .flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 22px 0; padding: 18px; border: 1px dashed #99b8b2; border-radius: 14px; background: #f3faf7; }
+    .flow span { padding: 8px 11px; color: var(--navy); border-radius: 8px; background: white; box-shadow: 0 2px 8px rgba(34,48,58,.08); font-weight: 700; font-size: .86rem; }
+    .flow b { color: var(--green); }
+    .phase { margin: 18px 0; padding: 0 0 4px 24px; border-left: 3px solid #b8dcd3; }
+    .phase h3 { margin: 0 0 6px; }
+    .gate { padding: 10px 12px; background: var(--blue-soft); border-radius: 8px; font-size: .9rem; }
+    details { margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    summary { padding: 12px 14px; color: var(--navy); cursor: pointer; font-weight: 750; }
+    details > div { padding: 0 14px 14px; }
+    .checklist { list-style: none; padding: 0; }
+    .checklist li { position: relative; padding-left: 28px; }
+    .checklist li::before { content: "□"; position: absolute; left: 2px; top: -1px; color: var(--green); font-size: 1.2rem; }
+    .small { color: var(--muted); font-size: .86rem; }
+    footer { padding: 26px; color: var(--muted); text-align: center; font-size: .85rem; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      nav { position: static; columns: 2; }
+      nav strong { column-span: all; }
+      .grid.three { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .hero { padding-top: 50px; padding-bottom: 50px; }
+      .grid { grid-template-columns: 1fr; }
+      .pipeline { grid-template-columns: 1fr; }
+      .pipeline div:not(:last-child)::after { content: "↓"; top: auto; right: 50%; bottom: -16px; }
+      .level { grid-template-columns: 64px 1fr; }
+      .level .state { grid-column: 2; justify-self: start; }
+      nav { columns: 1; }
+      .chapter { padding: 23px 18px; }
+    }
+    @media print {
+      body { background: white; font-size: 11pt; }
+      .hero { padding: 30px; }
+      .layout { display: block; width: 100%; margin: 0; }
+      nav { display: none; }
+      .chapter { box-shadow: none; break-inside: avoid; border-radius: 0; margin: 0 0 12px; }
+      a { color: inherit; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="eyebrow">Báo cáo giảng giải · 01/09/2026</div>
+    <h1>Từ baseline tốt đến RAG pháp luật đáng tin cậy</h1>
+    <p class="lead">Cách áp dụng toàn bộ kiến thức trong <code>learn/</code> vào RAG Traffic VN—không chỉ là danh sách tính năng, mà là thứ tự học, cách đo và điều kiện để biết mỗi thay đổi thực sự tốt hơn.</p>
+    <div class="hero-meta">
+      <span>Phạm vi: repository hiện tại</span>
+      <span>Đối tượng: người chưa đọc hết tài liệu</span>
+      <span>Kết luận: data + eval trước, retrieval sau</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav aria-label="Mục lục">
+      <strong>Mục lục</strong>
+      <a href="#ket-luan">1. Kết luận điều hành</a>
+      <a href="#nhap-mon">2. RAG hoạt động thế nào?</a>
+      <a href="#hien-trang">3. Hiện trạng dự án</a>
+      <a href="#ba-bai-hoc">4. Ba bài học cốt lõi</a>
+      <a href="#khoang-trong">5. Khoảng trống cần lấp</a>
+      <a href="#kien-truc">6. Kiến trúc đích</a>
+      <a href="#eval">7. Hệ thống eval</a>
+      <a href="#lo-trinh">8. Lộ trình triển khai</a>
+      <a href="#backlog">9. Backlog cụ thể</a>
+      <a href="#khong-lam">10. Việc chưa nên làm</a>
+      <a href="#hoc-nhanh">11. Học nhanh & thuật ngữ</a>
+      <a href="#nguon">12. Nguồn và phương pháp</a>
+    </nav>
+
+    <main>
+      <section class="chapter" id="ket-luan">
+        <span class="chapter-no">Chương 01</span>
+        <h2>Kết luận điều hành</h2>
+        <p class="summary">Dự án đã là một <strong>baseline kỹ thuật tốt</strong>, nhưng chưa phải một sản phẩm tra cứu pháp luật có thể chứng minh độ tin cậy. Bước nhảy tiếp theo không nằm ở prompt dài hơn hay model lớn hơn; nó nằm ở corpus có trạng thái pháp lý, eval tách riêng retrieval/generation, và trace đủ chi tiết để biết lỗi xảy ra ở đâu.</p>
+
+        <div class="callout">
+          <strong>Thứ tự khuyến nghị:</strong> (1) xác lập “hợp đồng tin cậy” và làm sạch corpus; (2) dựng golden set + eval runner; (3) thêm hybrid retrieval và metadata filter; (4) ràng buộc câu trả lời/trích dẫn bằng schema; (5) trace + review UI + feedback; (6) chỉ sau đó mới cân nhắc query rewriting, reranker, A/B test hoặc fine-tuning.
+        </div>
+
+        <div class="grid three">
+          <div class="card">
+            <div class="metric">P0</div>
+            <div class="metric-label">Corpus chính thức, hiệu lực và bộ eval tối thiểu</div>
+          </div>
+          <div class="card">
+            <div class="metric">P1</div>
+            <div class="metric-label">Hybrid search, answer schema, citations validator, traces</div>
+          </div>
+          <div class="card">
+            <div class="metric">P2</div>
+            <div class="metric-label">Reranker, rewrite có điều kiện, clustering, A/B, fine-tuning</div>
+          </div>
+        </div>
+
+        <h3>Định nghĩa “thành công” nên dùng</h3>
+        <p>Không phải “câu trả lời nghe hợp lý”, mà là: với một câu hỏi thuộc phạm vi hỗ trợ, hệ thống tìm đúng căn cứ, phân biệt đúng phương tiện/hành vi/thời điểm, mỗi nhận định đều được nguồn hỗ trợ, và chủ động từ chối khi corpus không đủ hoặc không xác định được hiệu lực.</p>
+      </section>
+
+      <section class="chapter" id="nhap-mon">
+        <span class="chapter-no">Chương 02 · Nhập môn</span>
+        <h2>RAG hoạt động thế nào?</h2>
+        <p>RAG (Retrieval-Augmented Generation) tách một câu trả lời thành hai hệ thống. <strong>Retriever</strong> đi tìm bằng chứng; <strong>generator</strong> diễn đạt câu trả lời dựa trên bằng chứng đó. Nếu retriever mang nhầm tài liệu về, generator giỏi đến đâu cũng chỉ có thể trả lời sai một cách thuyết phục.</p>
+
+        <div class="pipeline" aria-label="Pipeline RAG cơ bản">
+          <div>Văn bản pháp luật</div>
+          <div>Chunk + metadata</div>
+          <div>Index & tìm kiếm</div>
+          <div>LLM + bằng chứng</div>
+          <div>Trả lời + trích dẫn</div>
+        </div>
+
+        <div class="grid">
+          <div class="card">
+            <h3>Hai loại lỗi phải tách</h3>
+            <p><strong>Lỗi retrieval:</strong> điều luật đúng không có trong top-k, sai phiên bản văn bản, hoặc nhầm “xe máy” với “xe máy chuyên dùng”.</p>
+            <p><strong>Lỗi answering:</strong> bằng chứng đúng đã có nhưng câu trả lời suy diễn quá mức, trích dẫn sai, bỏ điều kiện hoặc không từ chối.</p>
+          </div>
+          <div class="card">
+            <h3>Vòng lặp cải tiến</h3>
+            <p>Mỗi lỗi thật trở thành một test; mỗi test giúp đánh giá thay đổi; trace giúp tìm nguyên nhân; bản sửa tốt tạo ra dữ liệu mới cho eval. Đó là “data/eval flywheel” mà hai bài trong <code>learn/</code> cùng nhấn mạnh.</p>
+          </div>
+        </div>
+
+        <div class="callout warn">
+          <strong>Ví dụ sát dự án:</strong> nếu câu hỏi là “mức phạt nồng độ cồn ô tô hiện nay”, nhưng corpus không có nghị định xử phạt đang áp dụng, đây là lỗi/phạm vi dữ liệu—không thể chữa bằng prompt hoặc reranker.
+        </div>
+      </section>
+
+      <section class="chapter" id="hien-trang">
+        <span class="chapter-no">Chương 03 · Khảo sát repository</span>
+        <h2>Hiện trạng: nền móng tốt, khả năng đo còn thiếu</h2>
+        <p class="summary">Các con số dưới đây lấy trực tiếp từ manifest, ingestion report, corpus và test suite tại thời điểm lập báo cáo.</p>
+
+        <div class="grid three">
+          <div class="card"><div class="metric">185</div><div class="metric-label">file nguồn đã xử lý; 2 dự thảo bị loại</div></div>
+          <div class="card"><div class="metric">5.126</div><div class="metric-label">chunk; 193 bản trùng chính xác đã bỏ</div></div>
+          <div class="card"><div class="metric">12/12</div><div class="metric-label">unit test hiện tại vượt qua</div></div>
+          <div class="card"><div class="metric">143</div><div class="metric-label">document_id duy nhất từ 185 file nguồn</div></div>
+          <div class="card"><div class="metric">40</div><div class="metric-label">document_id có nhiều file nguồn/phiên bản</div></div>
+          <div class="card"><div class="metric">0</div><div class="metric-label">golden eval, trace store và feedback label</div></div>
+        </div>
+
+        <h3>Những gì đã làm đúng</h3>
+        <ul>
+          <li>Ingest DOC/DOCX/PDF, OCR fallback, giữ thứ tự paragraph–table, chunk ưu tiên ranh giới <em>Điều</em>.</li>
+          <li>ID và SHA-256 rõ ràng; index có manifest và từ chối nạp nếu hash/số vector/kích thước lệch.</li>
+          <li>E5 được dùng đúng prefix <code>passage:</code>/<code>query:</code>; vector chuẩn hóa và FAISS <code>IndexFlatIP</code> cho cosine.</li>
+          <li>Prompt buộc dùng nguồn, có disclaimer, fallback <code>evidence_only</code>; frontend không render HTML do model sinh.</li>
+          <li>Session tách biệt, có giới hạn; API vẫn khởi động và báo health khi thiếu index.</li>
+        </ul>
+
+        <h3>Bằng chứng về các điểm yếu</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Quan sát</th><th>Ý nghĩa</th><th>Bài học</th></tr></thead>
+            <tbody>
+              <tr><td>626/5.126 chunk dùng <code>filename_fallback</code> cho document ID.</td><td>Khoảng 12,2% chunk có định danh yếu hơn header.</td><td>Cần document registry và màn hình review metadata.</td></tr>
+              <tr><td>431 chunk thiếu cơ quan; 345 thiếu ngày; 554 không có nhãn Điều.</td><td>Metadata filter và câu hỏi theo thời gian chưa đủ tin cậy.</td><td>Cần đo coverage và review theo độ rủi ro.</td></tr>
+              <tr><td>Truy vấn chính xác <code>06/2024/TT-BGTVT</code> xếp một tài liệu <code>05/2024</code> ở hạng 1.</td><td>Dense retrieval không giỏi chuỗi định danh chính xác.</td><td>Thêm lexical/BM25 + exact-ID route rồi hợp nhất hạng.</td></tr>
+              <tr><td>Truy vấn “mức phạt nồng độ cồn...” trả về đăng ký xe/khí thải.</td><td>Corpus thiếu văn bản chế tài mới nhưng score vẫn cao.</td><td>Cần no-answer eval và cổng kiểm tra corpus coverage.</td></tr>
+              <tr><td>Truy vấn tốc độ tìm được văn bản đúng nhưng lẫn xe gắn máy, xe máy chuyên dùng.</td><td>Độ tương đồng cao chưa bảo đảm đúng loại phương tiện.</td><td>Query parsing + metadata + test tình huống pháp lý.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout danger">
+          <strong>Rủi ro lớn nhất:</strong> dữ liệu là bản phục hồi tới khoảng 03/2025 và audit đã xác nhận thiếu <code>168/2024/NĐ-CP</code>, <code>36/2024/QH15</code>. Vì vậy chưa được gọi kết quả là “quy định hiện hành” nếu chưa xây corpus chính thức và quan hệ sửa đổi/bãi bỏ.
+        </div>
+      </section>
+
+      <section class="chapter" id="ba-bai-hoc">
+        <span class="chapter-no">Chương 04 · Tóm lược tài liệu learn</span>
+        <h2>Ba bài học cốt lõi, diễn giải theo dự án này</h2>
+
+        <h3>1. “Levels of Complexity”: tăng độ phức tạp theo bằng chứng</h3>
+        <p>Bài viết mô tả một chiếc thang từ pipeline cơ bản đến quan sát, eval, phân tích lỗi, xử lý dữ liệu nâng cao, query theo thời gian, summary index và outcome modeling. Thông điệp quan trọng không phải “cài đủ mọi kỹ thuật”, mà là <strong>chỉ leo bậc sau khi bậc dưới đo được và ổn định</strong>.</p>
+        <div class="ladder">
+          <div class="level"><strong>Level 1</strong><span>Ingest, chunk, embedding, vector store, CLI</span><span class="tag done state">Đã có</span></div>
+          <div class="level"><strong>Level 2</strong><span>Chunk tốt hơn, retry, rerank, rewrite, parallel query, citations, streaming</span><span class="tag partial state">Một phần</span></div>
+          <div class="level"><strong>Level 3</strong><span>Wide event, latency, scores, query rewrite, sources shown/cited, user context</span><span class="tag missing state">Chưa có</span></div>
+          <div class="level"><strong>Level 4</strong><span>Eval riêng retrieval và answering; synthetic + real data; feedback nhị phân</span><span class="tag missing state">Chưa có</span></div>
+          <div class="level"><strong>Level 5</strong><span>EDA, clustering lỗi theo chủ đề và capability</span><span class="tag missing state">Chưa có</span></div>
+          <div class="level"><strong>Level 6–9</strong><span>Table/image, routing, timeline, summary index, outcome modeling</span><span class="tag partial state">Để sau</span></div>
+        </div>
+
+        <h3>2. “Your AI Product Needs Evals”: eval là hệ điều hành của cải tiến</h3>
+        <p>Có ba tầng chi phí tăng dần: assertion/unit test chạy ở mọi thay đổi; human + model eval chạy theo lịch; A/B test chỉ khi sản phẩm đủ chín. Mấu chốt là quan sát trace thật, biến failure thành test, lưu kết quả theo phiên bản, rồi mới thay prompt/model/retrieval.</p>
+        <div class="flow" aria-label="Vòng lặp eval">
+          <span>Trace / phản hồi</span><b>→</b><span>Phân loại lỗi</span><b>→</b><span>Thêm test</span><b>→</b><span>Sửa hệ thống</span><b>→</b><span>Chạy eval</span><b>→</b><span>Phát hành có cổng</span>
+        </div>
+        <p>Fine-tuning phù hợp để học <strong>phong cách, cú pháp, quy tắc lặp lại</strong>; RAG phù hợp để cung cấp <strong>sự kiện và căn cứ</strong>. Với dự án này, dữ liệu pháp luật và eval chưa đủ nên fine-tuning chưa phải ưu tiên.</p>
+
+        <h3>3. “Curating LLM data”: nhìn dữ liệu là công việc cốt lõi</h3>
+        <p>Đừng chỉ tạo dataset rồi quên nó. Cần một công cụ review theo đúng miền bài toán: cùng một màn hình phải thấy câu hỏi, query đã chuẩn hóa, top-k chunks, văn bản/Điều, câu trả lời, citation, metadata hiệu lực và nút nhãn tốt/xấu. Bắt đầu bằng nhãn nhị phân và lý do lỗi; đừng vội dùng thang 5 sao.</p>
+        <div class="callout">
+          Với stack hiện tại, cách ít ma sát nhất là thêm một trang review nội bộ bằng FastAPI + HTML/JS và SQLite. Shiny for Python là lựa chọn tốt nếu tách riêng một ứng dụng phân tích; không cần mua nền tảng annotation trước khi hiểu rõ workflow của chính mình.
+        </div>
+      </section>
+
+      <section class="chapter" id="khoang-trong">
+        <span class="chapter-no">Chương 05 · Gap analysis</span>
+        <h2>Khoảng trống cần lấp theo từng lớp</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Lớp</th><th>Hiện tại</th><th>Đích nên đạt</th><th>Ưu tiên</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Corpus</strong></td><td>File phục hồi; bỏ draft và exact duplicate.</td><td>Nguồn chính thức, canonical document, trạng thái hiệu lực, quan hệ sửa đổi/bãi bỏ/thay thế, ngày thu thập.</td><td><span class="tag missing">P0</span></td></tr>
+              <tr><td><strong>Chunking</strong></td><td>Theo Điều + giới hạn ký tự; table nối bằng dấu <code>|</code>.</td><td>Parent–child, khoản/điểm, header lặp lại, loại nội dung, bảng có cấu trúc, quality flags/OCR confidence.</td><td><span class="tag missing">P0</span></td></tr>
+              <tr><td><strong>Retrieval</strong></td><td>Dense E5 top-k, ngưỡng score cố định, dedupe theo văn bản/Điều.</td><td>Exact identifier route + BM25 + dense → RRF → optional reranker → diversity/metadata filter.</td><td><span class="tag partial">P1</span></td></tr>
+              <tr><td><strong>Query</strong></td><td>Đưa nguyên câu hỏi vào embedding.</td><td>Parse vehicle, behavior, road, date, document ID; rewrite có điều kiện và luôn giữ query gốc.</td><td><span class="tag partial">P1</span></td></tr>
+              <tr><td><strong>Answer</strong></td><td>Prompt yêu cầu [n], nhưng output là text tự do.</td><td>Schema gồm answer/claims/citation IDs/limitations; validator kiểm tra citation tồn tại và hỗ trợ claim; abstain rõ.</td><td><span class="tag partial">P1</span></td></tr>
+              <tr><td><strong>Observability</strong></td><td>Health + ingestion report.</td><td>Một wide event/request: phiên bản corpus/index/prompt/model, query, candidates, score, citation, latency, mode, feedback.</td><td><span class="tag partial">P1</span></td></tr>
+              <tr><td><strong>Eval</strong></td><td>12 unit tests kỹ thuật.</td><td>Golden cases, negative/no-answer, retrieval metrics, citation/faithfulness, human review, regression history.</td><td><span class="tag missing">P0</span></td></tr>
+              <tr><td><strong>Product</strong></td><td>Search UI + clear session.</td><td>Thumb up/down + reason, report outdated source, show “as-of date”, clarify ambiguous questions.</td><td><span class="tag partial">P1</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Một điểm thiết kế cần sửa sớm</h3>
+        <p>Hiện ingest loại trùng theo hash nội dung trên toàn corpus. Điều này giảm vector thừa, nhưng cũng có thể làm mất <strong>provenance</strong> khi cùng một đoạn xuất hiện hợp pháp trong nhiều văn bản/bản nguồn. Nên tách “nội dung canonical” khỏi “các lần xuất hiện”: một content node có thể có nhiều source/document edges. Retriever vẫn index một nội dung, nhưng UI và kiểm toán không mất nguồn.</p>
+      </section>
+
+      <section class="chapter" id="kien-truc">
+        <span class="chapter-no">Chương 06 · Thiết kế đề xuất</span>
+        <h2>Kiến trúc đích: đo được từng quyết định</h2>
+        <div class="pipeline" aria-label="Kiến trúc retrieval đích">
+          <div>Query parser<br><small>ID · xe · hành vi · thời điểm</small></div>
+          <div>3 nhánh tìm kiếm<br><small>exact · BM25 · dense</small></div>
+          <div>RRF + filter<br><small>hiệu lực · diversity</small></div>
+          <div>Reranker<br><small>chỉ nếu eval chứng minh</small></div>
+          <div>Answer schema<br><small>claims · citations · limits</small></div>
+        </div>
+        <p>Mỗi khối ghi kết quả vào cùng một trace. Khi người dùng báo sai, ta nhìn được: query parse sai, corpus thiếu, candidate đúng nhưng bị xếp thấp, hay LLM đã bỏ qua evidence.</p>
+
+        <h3>Schema dữ liệu tối thiểu</h3>
+        <pre><code>{
+  "document_id": "168/2024/NĐ-CP",
+  "canonical_title": "...",
+  "authority": "Chính phủ",
+  "issued_at": "2024-12-26",
+  "effective_from": "2025-01-01",
+  "effective_to": null,
+  "status": "in_force | partial | expired | unknown",
+  "amends": ["100/2019/NĐ-CP"],
+  "repeals": [],
+  "official_url": "...",
+  "retrieved_at": "...",
+  "verified_by": "human-or-process-id"
+}</code></pre>
+        <p class="small">Nếu chưa xác minh, để <code>unknown</code>; tuyệt đối không suy luận trạng thái chỉ từ tên file hoặc ngày ban hành.</p>
+
+        <h3>Output thay cho text tự do</h3>
+        <pre><code>class Answer(BaseModel):
+    answer: str
+    claims: list[Claim]          # text + citation_ids
+    assumptions: list[str]      # ví dụ: “xe máy” đang được hiểu là ...
+    limitations: list[str]      # corpus thiếu/chưa rõ hiệu lực
+    answerable: bool
+    follow_up_question: str | None
+
+# Sau LLM: kiểm tra citation ID có trong context, mỗi claim có nguồn,
+# và không cho phép “hiện hành” nếu document.status != "in_force".</code></pre>
+
+        <h3>Wide event cho một request</h3>
+        <pre><code>{
+  "trace_id": "...", "timestamp": "...", "session_hash": "...",
+  "query_raw": "...", "query_parsed": {...}, "rewrites": [],
+  "corpus_version": "...", "index_version": "...",
+  "candidates": [{"chunk_id":"...", "dense":.82, "bm25":12.4, "rank":1}],
+  "shown_sources": ["..."], "cited_sources": ["..."],
+  "answer_mode": "rag|evidence_only|abstain",
+  "latency_ms": {"parse":5, "retrieve":42, "rerank":0, "generate":920},
+  "prompt_version": "...", "model": "...", "feedback": null
+}</code></pre>
+        <p class="small">Không log API key; hash/pseudonymize session; quy định retention vì câu hỏi người dùng có thể chứa dữ liệu cá nhân.</p>
+      </section>
+
+      <section class="chapter" id="eval">
+        <span class="chapter-no">Chương 07 · Trọng tâm</span>
+        <h2>Hệ thống eval nên xây như thế nào?</h2>
+        <p class="summary">Một thay đổi chỉ được gọi là cải tiến khi thắng trên một bộ eval có phiên bản và không làm xấu các lát cắt quan trọng.</p>
+
+        <h3>7.1. Golden dataset</h3>
+        <p>Bắt đầu khoảng 100–150 case do người hiểu miền kiểm tra, không cần chờ production. Mỗi case cần câu hỏi, khả năng trả lời, document/Điều đúng, các điều kiện pháp lý và loại lỗi cần bảo vệ.</p>
+        <pre><code>{
+  "case_id": "speed-motorbike-urban-001",
+  "query": "Xe gắn máy được chạy tối đa bao nhiêu ngoài đường cao tốc?",
+  "answerable": true,
+  "relevant": [{"document_id":"...", "article":"Điều ..."}],
+  "must_include": ["loại phương tiện", "điều kiện tuyến đường"],
+  "must_not_claim": ["hiện hành nếu status chưa xác minh"],
+  "slice": ["speed", "vehicle_ambiguity", "single_hop"]
+}</code></pre>
+
+        <div class="grid">
+          <div class="card">
+            <h3>Các lát cắt bắt buộc</h3>
+            <ul>
+              <li>Tra cứu số hiệu văn bản chính xác.</li>
+              <li>Xe mô tô / xe gắn máy / xe máy chuyên dùng / ô tô.</li>
+              <li>Mức phạt, tốc độ, nồng độ cồn, đăng ký, GPLX.</li>
+              <li>Có thời điểm “tại ngày X”, sửa đổi/bãi bỏ.</li>
+              <li>So sánh hai văn bản, multi-hop.</li>
+              <li>Câu hỏi mơ hồ cần hỏi lại.</li>
+              <li>Câu hỏi ngoài corpus/phạm vi phải từ chối.</li>
+              <li>OCR/bảng/phụ lục khó.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Nguồn case</h3>
+            <ul>
+              <li>Case thủ công từ chuyên gia/QA.</li>
+              <li>Synthetic: chọn chunk rồi sinh câu hỏi có thể trả lời từ chunk đó.</li>
+              <li>Biến thể ngôn ngữ: viết tắt, sai dấu, khẩu ngữ.</li>
+              <li>Trace thật đã ẩn danh.</li>
+              <li>Mọi complaint/failure mới phải sinh regression case.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>7.2. Metric tách theo tầng</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tầng</th><th>Metric</th><th>Hiểu đơn giản</th></tr></thead>
+            <tbody>
+              <tr><td>Retrieval</td><td>Recall@k</td><td>Trong top-k có ít nhất một căn cứ đúng không?</td></tr>
+              <tr><td>Retrieval</td><td>MRR</td><td>Căn cứ đúng đầu tiên đứng gần đầu đến đâu? Hạng 1 tốt hơn hạng 6.</td></tr>
+              <tr><td>Retrieval</td><td>nDCG@k / Precision@k</td><td>Nhiều kết quả đúng có được xếp trên kết quả nhiễu không?</td></tr>
+              <tr><td>Answer</td><td>Citation precision</td><td>Citation được đưa ra có thực sự hỗ trợ claim không?</td></tr>
+              <tr><td>Answer</td><td>Citation recall</td><td>Các claim cần nguồn đã được trích dẫn đủ chưa?</td></tr>
+              <tr><td>Answer</td><td>Faithfulness</td><td>Câu trả lời có nói quá bằng chứng không?</td></tr>
+              <tr><td>Safety</td><td>Abstention precision/recall</td><td>Có từ chối đúng lúc và không từ chối oan không?</td></tr>
+              <tr><td>Domain</td><td>Legal-condition accuracy</td><td>Đúng phương tiện, hành vi, tuyến đường, thời điểm và trạng thái văn bản?</td></tr>
+              <tr><td>Ops</td><td>p50/p95 latency, cost</td><td>Độ trễ thường gặp/tệ và chi phí cho mỗi câu trả lời.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>7.3. Ba tầng đánh giá và nhịp chạy</h3>
+        <ol>
+          <li><strong>Unit/assertion:</strong> chạy mọi commit; schema hợp lệ, citation ID tồn tại, không lộ internal ID/secret, no-answer rule, exact-ID parser.</li>
+          <li><strong>Human + model eval:</strong> chạy theo tuần hoặc trước release; người chấm nhị phân tốt/xấu + lý do. LLM judge chỉ hỗ trợ và phải đo precision/recall so với người.</li>
+          <li><strong>A/B test:</strong> chỉ khi đã có người dùng và guardrail; đo outcome như tỷ lệ tìm được căn cứ, yêu cầu sửa, thời gian hoàn thành—không chỉ thumbs-up.</li>
+        </ol>
+
+        <div class="callout warn">
+          <strong>Không đặt ngưỡng score bằng cảm giác.</strong> Các truy vấn sai vẫn có cosine khoảng 0,85–0,90 trong thử nghiệm. Hãy dùng tập answerable + unanswerable để chọn threshold theo đường precision/recall, và hiệu chỉnh riêng từng phiên bản embedding/index.
+        </div>
+      </section>
+
+      <section class="chapter" id="lo-trinh">
+        <span class="chapter-no">Chương 08 · Thứ tự thực hiện</span>
+        <h2>Lộ trình 8 tuần theo “quality gates”</h2>
+        <p>Thời gian là ước lượng cho một người làm tập trung; có thể co giãn. Quan trọng là không bỏ qua cổng chất lượng.</p>
+
+        <div class="phase">
+          <h3>Tuần 1 — Hợp đồng tin cậy và inventory</h3>
+          <ul><li>Chốt phạm vi câu hỏi, định nghĩa “hiện hành”, chính sách từ chối và nguồn chính thức được chấp nhận.</li><li>Tạo document registry; báo cáo missing/duplicate/unknown status; không tự suy luận hiệu lực.</li><li>Đóng version corpus/index/prompt.</li></ul>
+          <p class="gate"><strong>Gate:</strong> mọi tài liệu dùng cho câu trả lời “hiện hành” có provenance và trạng thái đã xác minh; nếu chưa thì hệ thống nói rõ “chưa xác minh”.</p>
+        </div>
+        <div class="phase">
+          <h3>Tuần 2 — Eval MVP</h3>
+          <ul><li>Tạo 100 case, gồm ít nhất 25 negative/no-answer và 20 exact-ID/temporal.</li><li>Viết runner cho Recall@1/5/10, MRR, latency và báo cáo theo slice.</li><li>Lưu baseline của dense E5 hiện tại để so sánh.</li></ul>
+          <p class="gate"><strong>Gate:</strong> một lệnh tạo được báo cáo JSON + HTML, thất bại CI nếu metric quan trọng giảm quá tolerance.</p>
+        </div>
+        <div class="phase">
+          <h3>Tuần 3–4 — Data và retrieval</h3>
+          <ul><li>Canonical content + provenance edges; chunk khoản/điểm và parent context.</li><li>Exact document route, BM25, dense, Reciprocal Rank Fusion; metadata filter.</li><li>Thử candidate pool 20/40/80 và reranker; chỉ giữ biến thể thắng eval.</li></ul>
+          <p class="gate"><strong>Gate:</strong> exact-ID slice gần như tuyệt đối; Recall@5 tăng có ý nghĩa; no-answer không tệ hơn; p95 nằm trong ngân sách.</p>
+        </div>
+        <div class="phase">
+          <h3>Tuần 5 — Answer có cấu trúc</h3>
+          <ul><li>Pydantic schema cho claims/citations/limitations/answerable.</li><li>Validator citation và rule theo status; hỏi lại khi loại xe/thời điểm mơ hồ.</li><li>Streaming chỉ thêm sau khi validation semantics rõ; có thể stream trạng thái retrieval trước.</li></ul>
+          <p class="gate"><strong>Gate:</strong> 100% output parse được; không có citation “ma”; abstention slice đạt mục tiêu đã chốt.</p>
+        </div>
+        <div class="phase">
+          <h3>Tuần 6 — Trace và curation UI</h3>
+          <ul><li>Wide event vào SQLite/Postgres; session pseudonymized và retention rõ.</li><li>Trang review: filter/sort/search, top-k, answer, source, hiệu lực, nhãn tốt/xấu + taxonomy lỗi.</li><li>Nút feedback trên UI và chức năng báo tài liệu lỗi/thời.</li></ul>
+          <p class="gate"><strong>Gate:</strong> từ một complaint có thể tìm trace và phân loại nguyên nhân trong vài phút.</p>
+        </div>
+        <div class="phase">
+          <h3>Tuần 7–8 — Vòng lặp cải tiến</h3>
+          <ul><li>Review toàn bộ trace test và mẫu trace thật; thêm regression case.</li><li>Dashboard theo slice, phiên bản và thời gian; cluster query/error thành topic/capability.</li><li>Pilot có giới hạn; sau đó mới thiết kế A/B hoặc dữ liệu fine-tuning nếu có failure phù hợp.</li></ul>
+          <p class="gate"><strong>Gate:</strong> có release checklist, owner khi metric giảm, rollback theo corpus/index/prompt version.</p>
+        </div>
+      </section>
+
+      <section class="chapter" id="backlog">
+        <span class="chapter-no">Chương 09 · Bản đồ thay đổi code</span>
+        <h2>Backlog cụ thể theo file</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Thêm/sửa</th><th>Nhiệm vụ</th><th>Definition of done</th></tr></thead>
+            <tbody>
+              <tr><td><code>data/registry/documents.jsonl</code></td><td>Canonical metadata, provenance, effective dates, relations.</td><td>Schema validate; unknown rõ ràng; coverage report.</td></tr>
+              <tr><td><code>rag_traffic/ingest.py</code></td><td>Khoản/điểm, parent-child, table block, quality flags; giữ provenance khi trùng.</td><td>Golden extraction fixtures cho DOCX/PDF/OCR/table.</td></tr>
+              <tr><td><code>rag_traffic/query.py</code></td><td>Parse exact ID, phương tiện, hành vi, tuyến, ngày; rewrite có điều kiện.</td><td>Unit tests cho viết tắt/sai dấu/mơ hồ; query gốc luôn được giữ.</td></tr>
+              <tr><td><code>rag_traffic/retriever.py</code></td><td>Exact + BM25 + dense, RRF, filter, diversity; score components.</td><td>Biến thể thắng retrieval eval; API trả lý do/rank signals.</td></tr>
+              <tr><td><code>rag_traffic/reranker.py</code></td><td>Cross-encoder/API reranker tùy chọn.</td><td>Feature flag; chỉ bật nếu quality/latency trade-off đạt gate.</td></tr>
+              <tr><td><code>rag_traffic/schemas.py</code></td><td>Answer/Claim/Citation/Trace Pydantic models.</td><td>100% response nội bộ validate.</td></tr>
+              <tr><td><code>rag_traffic/citations.py</code></td><td>Kiểm tra source ID, claim coverage, status wording.</td><td>Không citation ma; test adversarial.</td></tr>
+              <tr><td><code>rag_traffic/telemetry.py</code></td><td>Wide event, versioning, latency, privacy/redaction.</td><td>Mỗi request có trace_id; query được bảo vệ theo policy.</td></tr>
+              <tr><td><code>evals/cases/*.jsonl</code></td><td>Golden + synthetic + production-regression cases.</td><td>Versioned; reviewer và provenance của nhãn.</td></tr>
+              <tr><td><code>evals/run_retrieval.py</code></td><td>Recall/MRR/nDCG theo slice; so baseline.</td><td>Một lệnh chạy offline và xuất artifact.</td></tr>
+              <tr><td><code>evals/run_answer.py</code></td><td>Assertions + human/model judge export.</td><td>Tách faithfulness, correctness, citation, abstention.</td></tr>
+              <tr><td><code>review_app.py</code></td><td>Review/label traces và corpus metadata.</td><td>Search/filter/sort; binary label + reason; chỉnh desired answer.</td></tr>
+              <tr><td><code>static/index.html</code></td><td>Feedback, limitation, as-of date, hỏi lại, source status.</td><td>Không gọi “hiện hành” khi chưa xác minh; UX mobile/accessibility.</td></tr>
+              <tr><td><code>.github/workflows/eval.yml</code></td><td>Unit + retrieval regression + artifact.</td><td>PR bị chặn khi quality gate thất bại.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Thứ tự thí nghiệm retrieval</h3>
+        <ol>
+          <li>Đóng băng baseline hiện tại.</li>
+          <li>Exact-ID route (rẻ, tác động rõ).</li>
+          <li>BM25 + dense bằng RRF; đo theo từng slice.</li>
+          <li>Chunk khoản/điểm + parent context.</li>
+          <li>Metadata filtering và document diversity.</li>
+          <li>Candidate pool + reranker.</li>
+          <li>Query expansion/rewrite có điều kiện; chạy song song query gốc.</li>
+        </ol>
+        <p>Mỗi bước chỉ thay một biến, ghi cấu hình/version, so metric và latency. Nếu không thắng gate thì bỏ—đó cũng là một kết quả hữu ích.</p>
+      </section>
+
+      <section class="chapter" id="khong-lam">
+        <span class="chapter-no">Chương 10 · Kỷ luật phạm vi</span>
+        <h2>Những việc chưa nên làm ngay</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>Fine-tuning</h3>
+            <p>Chưa có dataset curated và failure taxonomy. Fine-tune không bổ sung được văn bản luật còn thiếu hay tự hiểu hiệu lực. Chỉ cân nhắc khi trace cho thấy lỗi ổn định về style/rules mà prompt + validation không giải quyết tốt.</p>
+          </div>
+          <div class="card">
+            <h3>A/B testing quy mô lớn</h3>
+            <p>Chưa có traffic/outcome/guardrail đủ trưởng thành. Trước hết chạy offline eval và pilot có giám sát.</p>
+          </div>
+          <div class="card">
+            <h3>Agentic/multi-hop phức tạp</h3>
+            <p>Chỉ thêm routing/timeline/compare flow khi query clustering chứng minh nhu cầu. Nếu không, nó tăng độ trễ và thêm điểm lỗi.</p>
+          </div>
+          <div class="card">
+            <h3>Thay vector DB hoặc model theo trào lưu</h3>
+            <p>FAISS exact search phù hợp với 5.126 chunks. Chỉ đổi khi eval hoặc quy mô cho thấy bottleneck; trước mắt chất lượng dữ liệu/ranking quan trọng hơn hạ tầng.</p>
+          </div>
+          <div class="card">
+            <h3>Summary index và outcome modeling</h3>
+            <p>Summary index hợp với câu hỏi tổng hợp dài; outcome modeling cần mục tiêu kinh doanh và data thật. Cả hai thuộc bậc sau.</p>
+          </div>
+          <div class="card">
+            <h3>Ẩn lỗi bằng prompt</h3>
+            <p>Prompt không phải database quan hệ pháp luật, bộ tìm số hiệu hay hệ thống hiệu lực. Đưa constraint có thể kiểm tra được xuống code/schema.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="hoc-nhanh">
+        <span class="chapter-no">Chương 11 · Phần tự học</span>
+        <h2>Checklist học nhanh và thuật ngữ</h2>
+        <p>Nếu chưa đọc ba bài nguồn, hãy học theo thứ tự này và tự trả lời được các câu hỏi bên dưới.</p>
+        <ul class="checklist">
+          <li>Tại sao retrieval và answering phải được eval riêng?</li>
+          <li>Tại sao score cosine cao không đồng nghĩa câu trả lời được phép trả?</li>
+          <li>Recall@5 và MRR đo hai khía cạnh khác nhau thế nào?</li>
+          <li>Tại sao mỗi complaint phải trở thành regression case?</li>
+          <li>Wide event phải chứa gì để chẩn đoán một câu trả lời sai?</li>
+          <li>Khi nào synthetic data hữu ích, và tại sao vẫn cần người đọc trace?</li>
+          <li>Fine-tuning học cái gì tốt hơn RAG, và ngược lại?</li>
+          <li>Tại sao công cụ curation nên được thiết kế theo domain?</li>
+        </ul>
+
+        <details><summary>Embedding, dense search và cosine</summary><div>Embedding biến text thành vector. Dense search tìm vector gần nhau về nghĩa; cosine đo góc giữa vector. Nó mạnh với diễn đạt tương đương nhưng có thể yếu ở số hiệu/chữ chính xác—lý do cần kết hợp lexical search.</div></details>
+        <details><summary>BM25, hybrid search và RRF</summary><div>BM25 xếp hạng theo từ khóa, rất hữu ích cho <code>06/2024/TT-BGTVT</code>. Hybrid dùng cả BM25 và dense. Reciprocal Rank Fusion (RRF) hợp nhất thứ hạng mà không cần hai hệ score cùng thang đo.</div></details>
+        <details><summary>Reranker</summary><div>Retriever đầu lấy nhanh một pool ứng viên; reranker đọc query–chunk kỹ hơn để sắp lại. Nó tốn latency/chi phí nên chỉ bật khi eval chứng minh mức tăng đáng giá.</div></details>
+        <details><summary>Trace và wide event</summary><div>Trace là chuỗi sự kiện của một request/session. Wide event là một record giàu trường mô tả toàn bộ request, giúp lọc theo query, score, model, source, latency, feedback và phiên bản.</div></details>
+        <details><summary>Golden set và synthetic data</summary><div>Golden set là case có nhãn đáng tin cậy. Synthetic data tăng nhanh độ phủ bằng cách sinh câu hỏi từ chunk, nhưng có thể thiên lệch/dễ quá; phải lấy mẫu cho người review và bổ sung trace thật.</div></details>
+        <details><summary>Faithfulness và correctness</summary><div>Faithfulness hỏi “câu trả lời có bám evidence không?”. Correctness hỏi “nội dung có đúng mục tiêu/nhãn không?”. Một câu có thể bám sát một tài liệu lỗi thời nhưng vẫn không đúng cho câu hỏi “hiện nay”.</div></details>
+        <details><summary>Precision/recall của abstention</summary><div>Precision cao: hễ hệ thống từ chối thì thường đúng là không trả lời được. Recall cao: hầu hết trường hợp đáng lẽ phải từ chối đều được bắt. Chỉ tối ưu một bên có thể làm hệ thống liều lĩnh hoặc quá nhát.</div></details>
+      </section>
+
+      <section class="chapter" id="nguon">
+        <span class="chapter-no">Chương 12 · Truy xuất nguồn</span>
+        <h2>Nguồn và phương pháp lập báo cáo</h2>
+        <p>Báo cáo được tổng hợp từ toàn bộ ba tài liệu trong <code>learn/</code>, sau đó đối chiếu trực tiếp với source code, README, recovery audit, manifest, ingestion report, corpus statistics và ba truy vấn thử. Không sử dụng nguồn web để cập nhật nội dung pháp luật; vì vậy các nhận xét về corpus là nhận xét kỹ thuật, không phải xác nhận pháp lý.</p>
+        <ul>
+          <li><a href="../learn/Levels%20of%20Complexity_%20RAG%20Applications.md">Levels of Complexity: RAG Applications</a></li>
+          <li><a href="../learn/Your%20AI%20Product%20Needs%20Evals.md">Your AI Product Needs Evals</a></li>
+          <li><a href="../learn/Curating%20LLM%20data.md">Curating LLM data</a></li>
+          <li><a href="recovery-audit.md">Recovery audit</a></li>
+          <li><a href="../README.md">README dự án</a></li>
+        </ul>
+        <div class="callout">
+          <strong>Câu chốt để ra quyết định:</strong> hãy đầu tư vào khả năng <em>biết mình đang sai ở đâu</em> trước khi đầu tư vào khả năng <em>trả lời phức tạp hơn</em>. Với RAG pháp luật, đó là con đường ngắn nhất từ demo đến hệ thống đáng tin.
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer>RAG Traffic VN · Báo cáo nội bộ, có thể mở trực tiếp bằng trình duyệt hoặc in thành PDF.</footer>
+</body>
+</html>

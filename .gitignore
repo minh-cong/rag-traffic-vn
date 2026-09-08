@@ -84,3 +84,13 @@ segment_ids.json
 
 # Log files
 *.log
+
+# Human review labels remain local; export deliberately when needed.
+evals/labels/
+
+# Local A/B participant feedback
+data/ab/
+
+# Local fine-tuning environment and adapter weights
+.venv-ft/
+finetune/runs/*/adapter/

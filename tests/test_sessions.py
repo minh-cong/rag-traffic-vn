@@ -27,8 +27,8 @@ def test_app_reports_missing_index_instead_of_crashing(tmp_path: Path) -> None:
         index_dir=tmp_path / "missing-index",
         static_dir=static,
         embedding_model="unused",
-        openrouter_api_key=None,
-        openrouter_model=None,
+        openai_api_key=None,
+        openai_model=None,
         top_k=3,
         min_score=0.5,
     )
